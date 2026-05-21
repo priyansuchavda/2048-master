@@ -6,7 +6,7 @@ function GameManager(size, InputManager, Actuator, StorageManager) {
 
   this.startTiles     = 2;
   // Timer duration will be read dynamically when startTimer() is called
-  this.timeLeft       = 180; // Default, will be updated when timer starts
+  this.timeLeft       = 30; // Default, will be updated when timer starts
   this.timerInterval  = null;
   this.gameStartTime  = null; // Track when game started for time calculation
 
@@ -194,8 +194,6 @@ GameManager.prototype.move = function (direction) {
     if (!this.movesAvailable()) {
       this.stopTimer();
       this.over = true; // Game over!
-      // Submit score when game ends due to no moves
-      this.submitScore();
     }
 
     this.actuate();
@@ -286,21 +284,10 @@ GameManager.prototype.positionsEqual = function (first, second) {
 // Start the timer
 GameManager.prototype.startTimer = function () {
   var self = this;
-  // Re-read Flutter timer duration when starting (in case it was injected after GameManager was created)
-  // Check window.__GAME_SESSION__ first, then global gameTimerDuration, then default
-  var timerDuration = 180; // Default
+  // Check global gameTimerDuration variable, fallback to default
+  var timerDuration = typeof gameTimerDuration !== 'undefined' ? gameTimerDuration : 30;
   
-  // First check if window.__GAME_SESSION__ exists and has timerDuration
-  if (window.__GAME_SESSION__ && window.__GAME_SESSION__.timerDuration !== undefined) {
-    timerDuration = parseInt(window.__GAME_SESSION__.timerDuration) || 180;
-  } else if (window.__GAME_SESSION__ && window.__GAME_SESSION__.timer !== undefined) {
-    timerDuration = parseInt(window.__GAME_SESSION__.timer) || 180;
-  } else if (typeof gameTimerDuration !== 'undefined' && gameTimerDuration) {
-    // Fallback to global gameTimerDuration variable
-    timerDuration = gameTimerDuration;
-  }
-  
-  console.log('Starting timer with duration:', timerDuration, 'from', window.__GAME_SESSION__ ? 'window.__GAME_SESSION__' : 'gameTimerDuration');
+  console.log('Starting timer with duration:', timerDuration);
   this.timeLeft = timerDuration;
   this.gameStartTime = Date.now(); // Track when game started
   this.actuator.updateTimer(this.timeLeft);
@@ -313,8 +300,6 @@ GameManager.prototype.startTimer = function () {
       self.stopTimer();
       self.over = true;
       self.actuate();
-      // Submit score when timer runs out
-      self.submitScore();
     }
   }, 1000);
 };
@@ -324,17 +309,5 @@ GameManager.prototype.stopTimer = function () {
   if (this.timerInterval) {
     clearInterval(this.timerInterval);
     this.timerInterval = null;
-  }
-};
-
-// Submit score to Flutter backend
-GameManager.prototype.submitScore = function () {
-  console.log('submitScore called. Score:', this.score, 'TimeLeft:', this.timeLeft);
-  
-  if (typeof submitScoreToFlutter === 'function') {
-    // Submit score (function will get score and time from gameManager)
-    submitScoreToFlutter();
-  } else {
-    console.error('submitScoreToFlutter function not found!');
   }
 };
